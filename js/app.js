@@ -109,11 +109,16 @@ function renderDetail() {
 
 // ---------- Tab 2: Tạo phiếu ----------
 const sheetN = () => Math.min(50, Math.max(1, +$('#sN').value || 40));
-function renderPreview() { $('#preview').innerHTML = buildSheetSVG(sheetN(), $('#sTitle').value).replace(/width="210mm" height="297mm"/, 'style="width:100%;height:auto"'); }
+function renderPreview() { $('#preview').innerHTML = buildSheetSVG(sheetN(), sheetOpts()).replace(/width="210mm" height="297mm"/, 'style="width:100%;height:auto"'); }
 document.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { $('#sN').value = b.dataset.n; renderPreview(); });
-$('#sN').oninput = $('#sTitle').oninput = renderPreview;
-$('#btnPrint').onclick = () => { $('#printArea').innerHTML = buildSheetSVG(sheetN(), $('#sTitle').value); window.print(); };
-$('#btnSvg').onclick = () => download(`phieu-${sheetN()}-cau.svg`, buildSheetSVG(sheetN(), $('#sTitle').value), 'image/svg+xml');
+// Nội dung đầu phiếu được nhớ lại cho lần sau
+const SHEET_DEFAULT = { title: 'PHIẾU TRẢ LỜI TRẮC NGHIỆM', org1: 'SỞ GIÁO DỤC VÀ ĐÀO TẠO', org2: 'TRƯỜNG ...............' };
+function sheetOpts() { return { title: $('#sTitle').value, org1: $('#sOrg1').value, org2: $('#sOrg2').value }; }
+(() => { const o = Store.read('omr.sheetOpts', SHEET_DEFAULT); $('#sTitle').value = o.title; $('#sOrg1').value = o.org1; $('#sOrg2').value = o.org2; })();
+$('#sN').oninput = renderPreview;
+$('#sTitle').oninput = $('#sOrg1').oninput = $('#sOrg2').oninput = () => { Store.write('omr.sheetOpts', sheetOpts()); renderPreview(); };
+$('#btnPrint').onclick = () => { $('#printArea').innerHTML = buildSheetSVG(sheetN(), sheetOpts()); window.print(); };
+$('#btnSvg').onclick = () => download(`phieu-${sheetN()}-cau.svg`, buildSheetSVG(sheetN(), sheetOpts()), 'image/svg+xml');
 
 // ---------- Tab 3: Thống kê ----------
 function renderStats() {
