@@ -80,6 +80,25 @@
 </main>
 
 <div id="printArea"></div>
+<div id="scan" class="hidden fixed inset-0 z-50 bg-black text-white flex flex-col" style="padding-top:env(safe-area-inset-top)">
+  <div class="flex justify-between items-center p-3"><b id="scanTitle" class="truncate"></b><button id="scanClose" class="btn btn-alt">Đóng</button></div>
+  <div class="relative flex-1 min-h-0">
+    <video id="cam" playsinline muted class="absolute inset-0 w-full h-full object-contain"></video>
+    <canvas id="ov" class="absolute inset-0 w-full h-full object-contain"></canvas>
+    <canvas id="resCv" class="hidden absolute inset-0 w-full h-full object-contain bg-black"></canvas>
+  </div>
+  <div class="p-3" style="padding-bottom:calc(.75rem + env(safe-area-inset-bottom))">
+    <p id="scanMsg" class="text-sm text-center mb-2"></p>
+    <div id="scanLive"><button id="scanNow" class="btn btn-alt w-full">Chụp ngay</button></div>
+    <div id="scanInfo" class="hidden space-y-2">
+      <div class="flex items-center justify-between"><div><div id="scanScore" class="text-3xl font-bold text-green-400"></div><div id="scanStat" class="text-xs"></div></div>
+        <div class="text-sm space-y-1"><label class="flex items-center gap-2">SBD <input id="scanSbd" class="field text-black" style="width:7rem"></label>
+        <label class="flex items-center gap-2">Mã đề <select id="scanCode" class="field text-black" style="width:7rem"></select></label></div></div>
+      <div class="grid grid-cols-2 gap-2"><button id="scanSave" class="btn" style="background:#0f766e">Lưu và chấm tiếp</button><button id="scanRetry" class="btn btn-alt">Bỏ qua, quét lại</button></div>
+    </div>
+  </div>
+</div>
+
 
 <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-300 grid grid-cols-3" style="padding-bottom: env(safe-area-inset-bottom)">
   <button class="py-4 text-sm" data-tab="exams">Kỳ thi</button>
@@ -89,6 +108,7 @@
 
 <script src="js/storage.js"></script>
 <script src="js/sheet.js"></script>
+<script src="js/scanner.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

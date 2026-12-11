@@ -51,6 +51,7 @@ function renderDetail() {
     <button id="back" class="text-sm underline mb-2">‹ Danh sách kỳ thi</button>
     <h2 class="text-lg font-bold">${esc(e.name)}</h2>
     <p class="text-sm text-slate-600 mb-3">${e.nQ} câu, thang ${e.scale}. Mỗi câu đúng được ${(e.scale / e.nQ).toFixed(3)} điểm.</p>
+    <button id="scanBtn" class="btn w-full mb-3" style="background:#0f766e">Chấm bài bằng camera</button>
     <div class="p-4 bg-white rounded-xl border border-slate-300 space-y-3">
       <label class="block text-sm">Mã đề (3 chữ số)<input id="kCode" class="field mt-1" inputmode="numeric" maxlength="3" placeholder="001"></label>
       <label class="block text-sm">Dán chuỗi đáp án (VD: ABCDABCD...)<input id="kPaste" class="field mt-1 uppercase" placeholder="ABCD..."></label>
@@ -98,6 +99,7 @@ function renderDetail() {
     r.querySelector('button').onclick = () => { delete e.keys[c]; Store.saveExams(exams); renderDetail(); };
     $('#kList').appendChild(r);
   });
+  $('#scanBtn').onclick = () => codes.length ? Scanner.open(e) : alert('Hãy nhập đáp án cho ít nhất một mã đề trước khi chấm.');
   $('#back').onclick = () => { openId = null; renderExams(); };
   $('#delExam').onclick = () => {
     if (!confirm('Xoá kỳ thi này và toàn bộ đáp án?')) return;
@@ -122,8 +124,8 @@ function renderStats() {
   box.innerHTML = rs.length ? '' : '<p class="text-slate-600">Chưa có bài nào được chấm. Kết quả chấm bằng camera sẽ hiện ở đây.</p>';
   rs.slice().reverse().forEach((r) => {
     const d = document.createElement('div');
-    d.className = 'p-3 bg-white rounded-lg border border-slate-300 flex justify-between';
-    d.innerHTML = `<div><b>SBD ${esc(r.sbd)}</b>, mã đề ${esc(r.made)}<div class="text-xs text-slate-600">${esc(r.examName)}, ${r.correct} đúng, ${r.wrong} sai</div></div><div class="text-xl font-bold text-teal-700">${r.score}</div>`;
+    d.className = 'p-3 bg-white rounded-lg border border-slate-300 flex items-center';
+    d.innerHTML = `${r.img ? `<img src="${r.img}" class="w-12 h-16 object-cover rounded mr-3">` : ''}<div class="flex-1"><b>SBD ${esc(r.sbd)}</b>, mã đề ${esc(r.made)}<div class="text-xs text-slate-600">${esc(r.examName)}, ${r.correct} đúng, ${r.wrong} sai</div></div><div class="text-xl font-bold text-teal-700">${r.score}</div>`;
     box.appendChild(d);
   });
 }
