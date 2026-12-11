@@ -52,7 +52,9 @@
 
   <!-- Tab 2: Tạo phiếu -->
   <section id="tab-sheet" class="hidden space-y-3">
-    <label class="block text-sm">Tiêu đề phiếu<input id="sTitle" class="field mt-1" value="PHIẾU TRẢ LỜI TRẮC NGHIỆM"></label>
+    <label class="block text-sm">Cơ quan chủ quản (góc trái, dòng 1)<input id="sOrg1" class="field mt-1"></label>
+    <label class="block text-sm">Tên trường / tổ chức ban hành (góc trái, dòng 2)<input id="sOrg2" class="field mt-1"></label>
+    <label class="block text-sm">Tiêu đề phiếu<input id="sTitle" class="field mt-1"></label>
     <div>
       <p class="text-sm mb-1">Số câu</p>
       <div class="flex gap-2 items-center">
@@ -89,7 +91,7 @@
   </div>
   <div class="p-3" style="padding-bottom:calc(.75rem + env(safe-area-inset-bottom))">
     <p id="scanMsg" class="text-sm text-center mb-2"></p>
-    <div id="scanLive"><button id="scanNow" class="btn btn-alt w-full">Chụp ngay</button></div>
+    <div id="scanLive"><label class="flex items-center justify-center gap-2 text-sm mb-2"><input id="autoCap" type="checkbox" checked> Tự động chụp khi khớp 4 góc</label><button id="scanNow" class="btn btn-alt w-full">Chụp ngay</button></div>
     <div id="scanInfo" class="hidden space-y-2">
       <div class="flex items-center justify-between"><div><div id="scanScore" class="text-3xl font-bold text-green-400"></div><div id="scanStat" class="text-xs"></div></div>
         <div class="text-sm space-y-1"><label class="flex items-center gap-2">SBD <input id="scanSbd" class="field text-black" style="width:7rem"></label>
