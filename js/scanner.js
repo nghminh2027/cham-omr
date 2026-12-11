@@ -15,7 +15,7 @@ const Scanner = (() => {
     cvPromise = new Promise((ok, fail) => {
       if (window.cv && cv.Mat) return ok();
       const s = document.createElement('script');
-      s.src = 'https://docs.opencv.org/4.10.0/opencv.js'; s.async = true;
+      s.src = 'js/opencv.js'; s.async = true; // tự host cùng web, tải nhanh và dùng được offline
       s.onerror = () => { cvPromise = null; fail(new Error('Không tải được OpenCV.js, hãy kiểm tra mạng.')); };
       s.onload = () => {
         if (cv.Mat) ok();
