@@ -87,13 +87,9 @@ function buildSheetSVG(nQ, opt) {
 
   // Khối đáp án
   o.push(txt(mid, L.y0 - 16, `Phần trả lời (${nQ} câu)`, 6.4, 'text-anchor="middle" font-weight="bold"'));
-  for (let c = 0; c < L.cols; c++) {
-    const n = Math.min(a.perCol, nQ - c * a.perCol); // số câu trong nhóm: khung viền ôm sát từng nhóm
-    o.push(`<rect x="${L.colX(c)}" y="${L.y0 - 9.5}" width="${a.contentW}" height="${9.5 + (n - 1) * a.rowDy + 5.5}" fill="none" stroke="#000" stroke-width=".35"/>`);
-  }
   for (let c = 0; c < L.cols; c++) a.letters.forEach((Lt, k) => o.push(txt(L.colX(c) + a.firstBubbleDx + k * a.bubbleDx, L.y0 - 5.5, Lt, 3, 'text-anchor="middle" font-weight="bold"')));
   g.answers.forEach((q) => {
-    o.push(txt(q.numX + 5.3, q.y + 1.2, q.q, 3.4, 'text-anchor="end"'));
+    o.push(txt(q.numX + 5.3, q.y + 1.2, q.q, 3.4, 'text-anchor="end" font-weight="bold"'));
     q.bubbles.forEach(([x, y]) => o.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#000" stroke-width=".3"/>`));
   });
   o.push(txt(mid, 291, 'Giữ phiếu phẳng, đủ 4 ô vuông đen ở 4 góc khi chụp.', 2.6, 'text-anchor="middle" fill="#555"'), '</svg>');
