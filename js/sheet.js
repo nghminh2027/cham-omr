@@ -4,8 +4,8 @@ const SHEET = {
   W: 210, H: 297,
   anchor: { size: 8, centers: [[15, 15], [195, 15], [15, 282], [195, 282]] }, // TL, TR, BL, BR
   bubbleR: 1.8,   // bán kính ô tròn (đã thu còn 75% so với 2.4)
-  sbd:  { y0: 84, dx: 7, dy: 5.2, cols: 6, label: 'Số báo danh' },
-  made: { y0: 84, dx: 7, dy: 5.2, cols: 3, label: 'Mã đề' },
+  sbd:  { y0: 86, dx: 7, dy: 5.2, cols: 6, label: 'Số báo danh' },
+  made: { y0: 86, dx: 7, dy: 5.2, cols: 3, label: 'Mã đề' },
   sign: { x0: 22, x1: 68, y0: 42 },        // khung ký tên giám thị (bên trái)
   region: { x0: 74, x1: 188 },             // vùng bên phải khung ký: họ tên, SBD, mã đề, điểm
   score: { w: 24 },                        // khung điểm bằng số
@@ -64,7 +64,7 @@ function buildSheetSVG(nQ, opt) {
   field(47, 'Họ và tên:', 19, R.x0, R.x1);
   field(54, 'Lớp:', 9, R.x0, 126); field(54, 'Ngày thi:', 16, 131, R.x1);
   field(61, 'Môn thi:', 16, R.x0, R.x1);
-  o.push(txt(R.x0, 65.3, 'Tô kín ô tròn bằng bút chì đen hoặc bút bi đậm. Không gạch xoá.', 2.6, 'fill="#333"'));
+  o.push(txt((R.x0 + R.x1) / 2, 66.7, 'Tô kín ô tròn bằng bút chì đen hoặc bút bi đậm. Không gạch xoá.', 2.6, 'text-anchor="middle" font-style="italic" fill="#333"'));
 
   // Khung ký tên giám thị 1 và 2: từ dòng Họ và tên đến hết hàng số 9 của SBD
   const my = (sg.y0 + sbdBottom) / 2;
