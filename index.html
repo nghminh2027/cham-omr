@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chấm Trắc Nghiệm OMR</title>
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Be Vietnam Pro', system-ui, sans-serif; background: #f3f5f2; color: #14213d; }
+  .btn { padding: .65rem 1rem; border-radius: .6rem; font-weight: 500; background: #14213d; color: #fff; }
+  .btn-alt { background: #fff; color: #14213d; border: 1px solid #14213d; }
+  .btn-danger { background: #fff; color: #b42318; border: 1px solid #b42318; }
+  .field { width: 100%; padding: .6rem .75rem; border: 1px solid #b9c2cf; border-radius: .5rem; background: #fff; }
+  .opt { width: 2.4rem; height: 2.4rem; border-radius: 9999px; border: 1.5px solid #14213d; font-weight: 700; }
+  .opt.on { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .tab-on { color: #0f766e; font-weight: 700; box-shadow: inset 0 3px 0 #0f766e; }
+  #printArea { display: none; }
+  @media print {
+    @page { size: A4; margin: 0; }
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block; }
+    #printArea svg { width: 210mm; height: 297mm; display: block; }
+  }
+</style>
+</head>
+<body class="min-h-screen" style="padding-bottom: calc(4.5rem + env(safe-area-inset-bottom))">
+
+<header class="px-4 pt-4 pb-2" style="padding-top: calc(1rem + env(safe-area-inset-top))">
+  <h1 id="title" class="text-xl font-bold"></h1>
+</header>
+
+<main class="px-4 max-w-xl mx-auto">
+  <!-- Tab 1: Kỳ thi -->
+  <section id="tab-exams">
+    <div id="examList" class="space-y-3"></div>
+    <button id="newExam" class="btn w-full mt-4">Tạo kỳ thi mới</button>
+    <div id="examForm" class="hidden mt-4 p-4 bg-white rounded-xl border border-slate-300 space-y-3">
+      <label class="block text-sm">Tên bài kiểm tra<input id="fName" class="field mt-1" placeholder="VD: Kiểm tra Toán 15 phút"></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-sm">Số câu (1–50)<input id="fN" type="number" min="1" max="50" value="40" class="field mt-1"></label>
+        <label class="block text-sm">Thang điểm<input id="fScale" type="number" min="1" value="10" class="field mt-1"></label>
+      </div>
+      <div class="flex gap-2"><button id="saveExam" class="btn flex-1">Lưu kỳ thi</button><button id="cancelExam" class="btn btn-alt">Huỷ</button></div>
+    </div>
+    <div id="examDetail" class="hidden"></div>
+  </section>
+
+  <!-- Tab 2: Tạo phiếu -->
+  <section id="tab-sheet" class="hidden space-y-3">
+    <label class="block text-sm">Tiêu đề phiếu<input id="sTitle" class="field mt-1" value="PHIẾU TRẢ LỜI TRẮC NGHIỆM"></label>
+    <div>
+      <p class="text-sm mb-1">Số câu</p>
+      <div class="flex gap-2 items-center">
+        <button class="btn btn-alt" data-n="20">20</button><button class="btn btn-alt" data-n="40">40</button><button class="btn btn-alt" data-n="50">50</button>
+        <input id="sN" type="number" min="1" max="50" value="40" class="field" style="width:5rem">
+      </div>
+    </div>
+    <div id="preview" class="bg-white border border-slate-300 rounded-lg overflow-hidden"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <button id="btnPrint" class="btn">In / Lưu PDF</button>
+      <button id="btnSvg" class="btn btn-alt">Tải file SVG</button>
+    </div>
+    <p class="text-sm text-slate-600">Khi in, chọn khổ A4, tỉ lệ 100% (không chọn "Vừa trang"), tắt "Đầu trang và chân trang". Chọn "Lưu dưới dạng PDF" nếu muốn có file PDF.</p>
+  </section>
+
+  <!-- Tab 3: Thống kê -->
+  <section id="tab-stats" class="hidden">
+    <div id="statsSummary" class="mb-3 text-sm"></div>
+    <div id="resultList" class="space-y-2"></div>
+    <div class="grid grid-cols-2 gap-2 mt-4">
+      <button id="btnCsv" class="btn">Xuất Excel (.csv)</button>
+      <button id="btnClear" class="btn btn-danger">Xoá lịch sử</button>
+    </div>
+  </section>
+</main>
+
+<div id="printArea"></div>
+
+<nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-300 grid grid-cols-3" style="padding-bottom: env(safe-area-inset-bottom)">
+  <button class="py-4 text-sm" data-tab="exams">Kỳ thi</button>
+  <button class="py-4 text-sm" data-tab="sheet">Tạo phiếu</button>
+  <button class="py-4 text-sm" data-tab="stats">Thống kê</button>
+</nav>
+
+<script src="js/storage.js"></script>
+<script src="js/sheet.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

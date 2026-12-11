@@ -1,0 +1,14 @@
+{
+  "name": "Chấm Trắc Nghiệm OMR",
+  "short_name": "ChamOMR",
+  "description": "Chấm bài trắc nghiệm bằng camera điện thoại, hoạt động offline",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f5f2",
+  "theme_color": "#14213d",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
