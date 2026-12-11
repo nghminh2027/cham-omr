@@ -1,5 +1,5 @@
 // Service worker: lưu cache để mở app và chấm bài khi không có mạng
-const CACHE = 'omr-v2';
+const CACHE = 'omr-v3';
 const CORE = ['./', './index.html', './manifest.json', './icon.svg', './js/sheet.js', './js/storage.js', './js/scanner.js', './js/app.js'];
 
 self.addEventListener('install', (e) => {
