@@ -18,6 +18,8 @@ const Scanner = (() => {
       s.src = 'js/opencv.js'; s.async = true; // tự host cùng web, tải nhanh và dùng được offline
       s.onerror = () => { cvPromise = null; fail(new Error('Không tải được OpenCV.js, hãy kiểm tra mạng.')); };
       s.onload = () => {
+        msg('Đã tải xong OpenCV.js, đang khởi tạo (có thể mất 10-30 giây)...');
+        setTimeout(() => { if (!(window.cv && cv.Mat)) { cvPromise = null; fail(new Error('Khởi tạo OpenCV quá lâu. Hãy đóng và mở lại màn hình quét.')); } }, 90000);
         if (cv.Mat) ok();
         else if (typeof cv.then === 'function') cv.then((m) => { window.cv = m; ok(); });
         else cv.onRuntimeInitialized = ok;
@@ -168,6 +170,7 @@ const Scanner = (() => {
     exam = ex; $('#scan').classList.remove('hidden'); $('#scanTitle').textContent = ex.name; msg('Đang tải OpenCV.js, lần đầu có thể mất vài chục giây...');
     try {
       await loadCV();
+      msg('Đang mở camera... Hãy chọn Cho phép nếu trình duyệt hỏi quyền.');
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       cam.srcObject = stream; await cam.play(); start();
     } catch (e) { msg(e.name === 'NotAllowedError' ? 'Bạn chưa cho phép dùng camera. Hãy cấp quyền trong cài đặt trình duyệt.' : (e.message || 'Không mở được camera.') + ' (Camera cần HTTPS hoặc localhost.)'); }
