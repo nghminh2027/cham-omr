@@ -44,7 +44,7 @@ const Scanner = (() => {
       cv.GaussianBlur(gray, blur, new cv.Size(5, 5), 0);
       let blk = Math.round(w * 0.08); if (blk % 2 === 0) blk++;
       cv.adaptiveThreshold(blur, bin, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, blk, 10);
-      cv.findContours(bin, cs, hi, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+      cv.findContours(bin, cs, hi, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE); // RETR_LIST: vẫn thấy ô neo khi phiếu nằm trên nền bàn tối (ô neo nằm lồng trong vùng nền)
       const lo = (w * 0.012) ** 2, up = (w * 0.07) ** 2;
       for (let i = 0; i < cs.size(); i++) {
         const c = cs.get(i), a = cv.contourArea(c);
@@ -61,12 +61,17 @@ const Scanner = (() => {
     if (out.length < 4) return null;
     const pick = (f, max) => out.reduce((b, p) => ((max ? f(p) > f(b) : f(p) < f(b)) ? p : b));
     const tl = pick((p) => p.x + p.y), br = pick((p) => p.x + p.y, 1), tr = pick((p) => p.x - p.y, 1), bl = pick((p) => p.x - p.y);
-    const q = [tl, tr, bl, br];
+    let q = [tl, tr, bl, br];
     if (new Set(q).size < 4) return null;
-    const A = q.map((p) => p.a);
-    if (Math.max(...A) / Math.min(...A) > 3) return null;
+    const A = q.map((p) => p.a), srt = A.slice().sort((x, y) => y - x);
+    if (srt[0] / srt[1] > 5) return null;
+    // Nhận hướng phiếu: ô neo trái-trên của phiếu to hơn 3 ô còn lại, xoay thứ tự điểm cho đúng dù phiếu bị xoay
+    if (srt[0] / srt[1] > 1.3) {
+      const cw = [tl, tr, br, bl], k = cw.indexOf(q[A.indexOf(srt[0])]), o = [0, 1, 2, 3].map((i) => cw[(k + i) % 4]);
+      q = [o[0], o[1], o[3], o[2]];
+    }
     const d = (p, s) => Math.hypot(p.x - s.x, p.y - s.y);
-    const ratio = (d(tl, tr) + d(bl, br)) / (d(tl, bl) + d(tr, br)); // chuẩn: 180/267 = 0.674
+    const ratio = (d(q[0], q[1]) + d(q[2], q[3])) / (d(q[0], q[2]) + d(q[1], q[3])); // chuẩn: 180/267 = 0.674
     return ratio > 0.5 && ratio < 0.9 ? q.map((p) => [p.x, p.y]) : null;
   }
 
@@ -96,8 +101,8 @@ const Scanner = (() => {
       cv.GaussianBlur(n, t, new cv.Size(5, 5), 0);
       cv.adaptiveThreshold(t, bin, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 71, 14);
       const g = sheetGeometry(exam.nQ);
-      const digits = (cols) => cols.map((col) => { const k = choose(col.map((p) => fill(bin, p)), 0.55); return k < 0 ? (k === -2 ? '?' : '') : String(k); }).join('');
-      const answers = g.answers.map((q) => { const k = choose(q.bubbles.map((p) => fill(bin, p)), 0.5); return k === -1 ? '' : k === -2 ? '*' : LET[k]; });
+      const digits = (cols) => cols.map((col) => { const k = choose(col.map((p) => fill(bin, p)), SENS() + 0.05); return k < 0 ? (k === -2 ? '?' : '') : String(k); }).join('');
+      const answers = g.answers.map((q) => { const k = choose(q.bubbles.map((p) => fill(bin, p)), SENS()); return k === -1 ? '' : k === -2 ? '*' : LET[k]; });
       return { sbd: digits(g.sbd), made: digits(g.made), answers };
     } finally { t.delete(); bin.delete(); n.delete(); }
   }
@@ -122,6 +127,7 @@ const Scanner = (() => {
     Object.assign(cur, { correct: ok, wrong: exam.nQ - ok, score: Store.score(ok, exam) });
     $('#scanScore').textContent = `${cur.score}/${exam.scale}`;
     $('#scanStat').textContent = `${ok} câu đúng, ${cur.wrong} câu sai hoặc bỏ trống`;
+    $('#scanName').textContent = Store.roster()[$('#scanSbd').value] || '';
     const warn = [];
     if (multi) warn.push(`${multi} câu tô nhiều hơn 1 ô`);
     if (blank) warn.push(`${blank} câu bỏ trống`);
@@ -196,18 +202,46 @@ const Scanner = (() => {
       await loadCV();
       msg('Đang mở camera... Hãy chọn Cho phép nếu trình duyệt hỏi quyền.');
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-      cam.srcObject = stream; await cam.play(); start();
+      cam.srcObject = stream; await cam.play(); torchOn = false;
+      const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities ? tr.getCapabilities() : {};
+      $('#scanTorch').classList.toggle('hidden', !caps.torch); start();
     } catch (e) { msg(e.name === 'NotAllowedError' ? 'Bạn chưa cho phép dùng camera. Hãy cấp quyền trong cài đặt trình duyệt.' : (e.message || 'Không mở được camera.') + ' (Camera cần HTTPS hoặc localhost.)'); }
   }
   function close() { clearInterval(timer); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('#scan').classList.add('hidden'); }
 
+  // Lưu bài: cảnh báo trùng SBD; chỉ giữ ảnh của 60 bài gần nhất để không đầy bộ nhớ trình duyệt
+  let lastId = null, torchOn = false;
   function save() {
     const th = document.createElement('canvas'); th.width = 420; th.height = Math.round(420 * PH / PW);
     th.getContext('2d').drawImage(res, 0, 0, th.width, th.height);
-    const list = Store.results();
-    list.push({ id: Store.uid(), examId: exam.id, examName: exam.name, sbd: $('#scanSbd').value || '?', made: $('#scanCode').value, score: cur.score, correct: cur.correct, wrong: cur.wrong, ans: cur.answers.map((x) => x || '-').join(''), time: Date.now(), img: th.toDataURL('image/jpeg', 0.55) });
-    if (Store.saveResults(list)) start();
+    const sbd = $('#scanSbd').value || '?';
+    let list = Store.results();
+    const dup = /^\d{6}$/.test(sbd) && list.find((r) => r.examId === exam.id && r.sbd === sbd);
+    if (dup && confirm(`SBD ${sbd} đã được chấm (${dup.score} điểm). Bấm OK để thay bằng bài mới, Huỷ để giữ cả hai.`)) list = list.filter((r) => r !== dup);
+    const rec = { id: Store.uid(), examId: exam.id, examName: exam.name, sbd, made: $('#scanCode').value, score: cur.score, correct: cur.correct, wrong: cur.wrong,
+      ans: cur.answers.map((x) => x || '-').join(''), time: Date.now(), img: th.toDataURL('image/jpeg', 0.55) };
+    list.push(rec);
+    list.slice(0, -60).forEach((r) => delete r.img);
+    if (Store.saveResults(list)) { lastId = rec.id; $('#scanUndo').classList.remove('hidden'); start(); }
   }
+
+  // Chạm vào hàng ô trên ảnh kết quả để sửa đáp án đọc sai (chạm lại ô đang chọn để bỏ trống)
+  res.onclick = (ev) => {
+    if (!cur) return;
+    const r = res.getBoundingClientRect(), k = Math.min(r.width / PW, r.height / PH);
+    const mx = (ev.clientX - r.left - (r.width - PW * k) / 2) / k / S + OFF, my = (ev.clientY - r.top - (r.height - PH * k) / 2) / k / S + OFF;
+    const q = sheetGeometry(exam.nQ).answers.find((q) => Math.abs(q.y - my) < SHEET.ans.rowDy / 2 && mx > q.bubbles[0][0] - 5 && mx < q.bubbles[3][0] + 5);
+    if (!q) return;
+    let best = 0; q.bubbles.forEach((b, j) => { if (Math.abs(b[0] - mx) < Math.abs(q.bubbles[best][0] - mx)) best = j; });
+    cur.answers[q.q - 1] = cur.answers[q.q - 1] === LET[best] ? '' : LET[best];
+    render();
+  };
+  $('#scanSbd').oninput = () => { $('#scanName').textContent = Store.roster()[$('#scanSbd').value] || ''; };
+  $('#scanUndo').onclick = () => { Store.saveResults(Store.results().filter((r) => r.id !== lastId)); lastId = null; $('#scanUndo').classList.add('hidden'); msg('Đã hoàn tác bài vừa lưu.'); };
+  $('#scanTorch').onclick = async () => { torchOn = !torchOn; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) {} };
+  // Độ nhạy nhận ô tô: Nhạy 0.4 / Chuẩn 0.5 / Chặt 0.6, được nhớ cho lần sau
+  const SENS = () => +$('#sens').value;
+  $('#sens').value = Store.read('omr.sens', '0.5'); $('#sens').onchange = () => Store.write('omr.sens', $('#sens').value);
 
   $('#scanClose').onclick = close; $('#scanRetry').onclick = start; $('#scanSave').onclick = save;
   $('#scanCode').onchange = () => cur && render();

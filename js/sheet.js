@@ -2,7 +2,7 @@
 // File này dùng chung cho bước tạo phiếu và bước chấm (OpenCV) để toạ độ ô tròn luôn khớp nhau.
 const SHEET = {
   W: 210, H: 297,
-  anchor: { size: 8, centers: [[15, 15], [195, 15], [15, 282], [195, 282]] }, // TL, TR, BL, BR
+  anchor: { sizes: [12, 8, 8, 8], centers: [[15, 15], [195, 15], [15, 282], [195, 282]] }, // TL, TR, BL, BR
   bubbleR: 1.8,   // bán kính ô tròn (đã thu còn 75% so với 2.4)
   sbd:  { y0: 86, dx: 7, dy: 5.2, cols: 6, label: 'Số báo danh' },
   made: { y0: 86, dx: 7, dy: 5.2, cols: 3, label: 'Mã đề' },
@@ -44,14 +44,14 @@ function sheetGeometry(nQ) {
 function buildSheetSVG(nQ, opt) {
   if (typeof opt === 'string') opt = { title: opt };
   opt = opt || {};
-  const g = sheetGeometry(nQ), L = sheetLayout(nQ), a = SHEET.ans, r = SHEET.bubbleR, s = SHEET.anchor.size, mid = SHEET.W / 2;
+  const g = sheetGeometry(nQ), L = sheetLayout(nQ), a = SHEET.ans, r = SHEET.bubbleR, mid = SHEET.W / 2;
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const txt = (x, y, t, size, extra) => `<text x="${x}" y="${y}" font-size="${size}" ${extra || ''}>${esc(t)}</text>`;
   const line = (x1, x2, y, dash) => `<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="#000" stroke-width=".25"${dash ? ' stroke-dasharray=".25 1.1"' : ''}/>`;
   const R = SHEET.region, sg = SHEET.sign, sbdBottom = SHEET.sbd.y0 + 9 * SHEET.sbd.dy + 5; // đáy khung SBD / Mã đề / khung ký tên
   const o = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SHEET.W} ${SHEET.H}" width="${SHEET.W}mm" height="${SHEET.H}mm" font-family="Arial,sans-serif">`,
     `<rect width="${SHEET.W}" height="${SHEET.H}" fill="#fff"/>`];
-  SHEET.anchor.centers.forEach(([x, y]) => o.push(`<rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" fill="#000"/>`));
+  SHEET.anchor.centers.forEach(([x, y], i) => { const s = SHEET.anchor.sizes[i]; o.push(`<rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" fill="#000"/>`); }); // ô trái-trên to hơn để máy nhận hướng phiếu
 
   // Đầu trang: góc trái 2 dòng cơ quan, góc phải Quốc hiệu và Tiêu ngữ
   o.push(txt(62, 21, opt.org1 || '', 3, 'text-anchor="middle"'), txt(62, 26, opt.org2 || '', 3, 'text-anchor="middle" font-weight="bold"'), line(47, 77, 27.4));

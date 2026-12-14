@@ -131,9 +131,10 @@ $('#btnSvg').onclick = () => download(`phieu-${sheetN()}-cau.svg`, buildSheetSVG
 // ---------- Tab 3: Thống kê ----------
 const stExamId = () => $('#stExam').value || (exams.length === 1 ? exams[0].id : '');
 // Danh sách bài đã chấm sau khi lọc theo kỳ thi và ô tìm kiếm (dùng chung cho hiển thị và xuất file)
+const nm = (r) => r.name || Store.roster()[r.sbd] || '';
 function filteredResults() {
   const q = $('#stSearch').value.trim().toLowerCase(), id = $('#stExam').value;
-  return Store.results().filter((r) => (!id || r.examId === id) && (!q || [r.sbd, r.made, r.examName].join(' ').toLowerCase().includes(q)));
+  return Store.results().filter((r) => (!id || r.examId === id) && (!q || [r.sbd, nm(r), r.made, r.examName].join(' ').toLowerCase().includes(q)));
 }
 // Thống kê câu sai nhiều: so chuỗi đáp án của từng bài với đáp án hiện hành của mã đề
 function renderWrong(rs) {
@@ -153,12 +154,14 @@ function renderStats() {
   const rs = filteredResults(), box = $('#resultList'), sc = rs.map((r) => r.score);
   $('#statsSummary').textContent = rs.length ? `${rs.length} bài, trung bình ${(sc.reduce((a, b) => a + b, 0) / rs.length).toFixed(2)}, cao nhất ${Math.max(...sc)}, thấp nhất ${Math.min(...sc)}` : '';
   renderWrong(rs);
+  const nr = Object.keys(Store.roster()).length;
+  $('#rosterInfo').textContent = nr ? `Đã nạp ${nr} học sinh.` : 'Chưa có danh sách lớp.';
   box.innerHTML = rs.length ? '' : '<p class="text-slate-600">Không có bài nào. Kết quả chấm bằng camera sẽ hiện ở đây.</p>';
   rs.slice().reverse().forEach((r) => {
     const d = document.createElement('div');
     d.className = 'p-3 bg-white rounded-lg border border-slate-300 flex items-center gap-3';
     d.innerHTML = `${r.img ? `<img src="${r.img}" class="w-12 h-16 object-cover rounded">` : ''}
-      <div class="flex-1 min-w-0"><b>SBD ${esc(r.sbd)}</b>, mã đề ${esc(r.made)}<div class="text-xs text-slate-600 truncate">${esc(r.examName)}, ${r.correct} đúng, ${r.wrong} sai${r.edited ? ', đã sửa tay' : ''}</div>
+      <div class="flex-1 min-w-0"><b>SBD ${esc(r.sbd)}</b>${nm(r) ? ' · ' + esc(nm(r)) : ''}, mã đề ${esc(r.made)}<div class="text-xs text-slate-600 truncate">${esc(r.examName)}, ${r.correct} đúng, ${r.wrong} sai${r.edited ? ', đã sửa tay' : ''}</div>
       <div class="text-sm mt-1"><button data-a="edit" data-id="${r.id}" class="underline mr-3">Sửa điểm</button><button data-a="del" data-id="${r.id}" class="underline text-red-700">Xoá</button></div></div>
       <div class="text-xl font-bold text-teal-700">${r.score}</div>`;
     box.appendChild(d);
@@ -180,8 +183,8 @@ $('#resultList').onclick = (ev) => {
 };
 $('#stExam').onchange = renderStats; $('#stSearch').oninput = renderStats;
 
-const exportRows = () => [['Kỳ thi', 'SBD', 'Mã đề', 'Điểm', 'Số câu đúng', 'Số câu sai', 'Thời gian chấm', 'Sửa tay']]
-  .concat(filteredResults().map((r) => [r.examName, r.sbd, r.made, r.score, r.correct, r.wrong, new Date(r.time).toLocaleString('vi-VN'), r.edited ? 'x' : '']));
+const exportRows = () => [['Kỳ thi', 'SBD', 'Họ tên', 'Mã đề', 'Điểm', 'Số câu đúng', 'Số câu sai', 'Thời gian chấm', 'Sửa tay']]
+  .concat(filteredResults().map((r) => [r.examName, r.sbd, nm(r), r.made, r.score, r.correct, r.wrong, new Date(r.time).toLocaleString('vi-VN'), r.edited ? 'x' : '']));
 $('#btnCsv').onclick = () => {
   const rows = exportRows(); if (rows.length < 2) return alert('Chưa có dữ liệu để xuất.');
   const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
@@ -197,7 +200,7 @@ $('#btnXlsx').onclick = async () => {
       document.head.appendChild(s);
     });
     const ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new();
-    ws['!cols'] = [24, 12, 8, 8, 12, 10, 20, 8].map((wch) => ({ wch }));
+    ws['!cols'] = [24, 12, 22, 8, 8, 12, 10, 20, 8].map((wch) => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, 'Bảng điểm'); XLSX.writeFile(wb, 'bang-diem.xlsx');
   } catch (e) { alert(e.message); }
 };
@@ -211,6 +214,37 @@ function download(name, text, type) {
   a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+// ---------- Sao lưu, danh sách lớp, trạng thái offline ----------
+$('#btnBackup').onclick = () => download(`sao-luu-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ v: 1, exams, results: Store.results(), roster: Store.roster() }), 'application/json');
+$('#fileRestore').onchange = async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.exams) || !Array.isArray(d.results)) throw new Error('bad');
+    if (!confirm(`Khôi phục ${d.exams.length} kỳ thi và ${d.results.length} bài chấm? Dữ liệu hiện tại sẽ bị thay thế.`)) return;
+    exams = d.exams; Store.saveExams(exams); Store.saveResults(d.results); Store.saveRoster(d.roster || {}); openId = null; renderStats();
+  } catch (e) { alert('File sao lưu không hợp lệ.'); }
+};
+$('#fileRoster').onchange = async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  const roster = {}, clean = (t) => (t || '').trim().replace(/^"|"$/g, '');
+  (await f.text()).replace(/^\ufeff/, '').split(/\r?\n/).forEach((line) => {   // mỗi dòng: SBD, Họ tên (phân cách , ; hoặc tab)
+    const [id, ...rest] = line.split(/[,;\t]/), sbd = clean(id);
+    if (/^\d+$/.test(sbd) && rest.length) roster[sbd.padStart(6, '0')] = clean(rest.join(' '));
+  });
+  Store.saveRoster(roster); renderStats();
+};
+// Tải sẵn OpenCV và thư viện Excel vào bộ nhớ đệm để dùng khi không có mạng
+async function renderOffline() {
+  const box = $('#offlineBox'), ready = window.caches && await caches.match('js/opencv.js');
+  box.innerHTML = ready ? 'Đã tải sẵn OpenCV: có thể chấm bài khi không có mạng.' : '<button id="btnPre" class="btn btn-alt w-full">Tải sẵn để dùng offline (khoảng 11 MB)</button>';
+  if (!ready) $('#btnPre').onclick = async () => {
+    $('#btnPre').textContent = 'Đang tải...';
+    try { await Promise.all(['js/opencv.js', 'js/xlsx.min.js'].map((u) => fetch(u))); } catch (e) {}
+    renderOffline();
+  };
+}
+renderOffline();
 showTab('exams');
 // Service worker chỉ hoạt động trên https hoặc localhost, không chạy khi mở file trực tiếp
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
