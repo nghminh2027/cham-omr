@@ -49,6 +49,7 @@
       <div class="flex gap-2"><button id="saveExam" class="btn flex-1">Lưu kỳ thi</button><button id="cancelExam" class="btn btn-alt">Huỷ</button></div>
     </div>
     <div id="examDetail" class="hidden"></div>
+    <div id="offlineBox" class="mt-4 p-3 bg-white rounded-xl border border-slate-300 text-sm"></div>
   </section>
 
   <!-- Tab 2: Tạo phiếu -->
@@ -80,6 +81,8 @@
     <div class="grid grid-cols-3 gap-2">
       <button id="btnCsv" class="btn">CSV</button><button id="btnXlsx" class="btn">Excel</button><button id="btnClear" class="btn btn-danger">Xoá hết</button>
     </div>
+    <div class="grid grid-cols-2 gap-2"><button id="btnBackup" class="btn btn-alt">Sao lưu dữ liệu</button><label class="btn btn-alt text-center">Khôi phục<input id="fileRestore" type="file" accept=".json" class="hidden"></label></div>
+    <label class="block text-sm">Danh sách lớp (CSV: SBD, Họ tên)<input id="fileRoster" type="file" accept=".csv,.txt" class="field mt-1"></label><p id="rosterInfo" class="text-xs text-slate-600"></p>
   </section>
 </main>
 
@@ -93,9 +96,14 @@
   </div>
   <div class="p-3" style="padding-bottom:calc(.75rem + env(safe-area-inset-bottom))">
     <p id="scanMsg" class="text-sm text-center mb-2"></p>
-    <div id="scanLive"><label class="flex items-center justify-center gap-2 text-sm mb-2"><input id="autoCap" type="checkbox" checked> Tự động chụp khi khớp 4 góc</label><button id="scanNow" class="btn btn-alt w-full">Chụp ngay</button></div>
+    <div id="scanLive" class="space-y-2">
+      <div class="flex items-center justify-between text-sm"><label class="flex items-center gap-2"><input id="autoCap" type="checkbox" checked> Tự động chụp</label>
+        <label class="flex items-center gap-1">Độ nhạy <select id="sens" class="field text-black" style="width:6.5rem;padding:.3rem"><option value="0.4">Nhạy</option><option value="0.5">Chuẩn</option><option value="0.6">Chặt</option></select></label></div>
+      <div class="flex gap-2"><button id="scanNow" class="btn btn-alt flex-1">Chụp ngay</button><button id="scanTorch" class="btn btn-alt hidden">Đèn</button><button id="scanUndo" class="btn btn-alt hidden">Hoàn tác bài vừa lưu</button></div>
+    </div>
     <div id="scanInfo" class="hidden space-y-2">
       <p id="scanWarn" class="text-sm text-yellow-300"></p>
+      <p class="text-xs text-slate-300">Chạm vào một hàng ô trên ảnh để sửa đáp án. <span id="scanName" class="font-bold text-green-300"></span></p>
       <div class="flex items-center justify-between"><div><div id="scanScore" class="text-3xl font-bold text-green-400"></div><div id="scanStat" class="text-xs"></div></div>
         <div class="text-sm space-y-1"><label class="flex items-center gap-2">SBD <input id="scanSbd" class="field text-black" style="width:7rem"></label>
         <label class="flex items-center gap-2">Mã đề <select id="scanCode" class="field text-black" style="width:7rem"></select></label></div></div>
