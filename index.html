@@ -45,6 +45,7 @@
         <label class="block text-sm">Số câu (1–50)<input id="fN" type="number" min="1" max="50" value="40" class="field mt-1"></label>
         <label class="block text-sm">Thang điểm<input id="fScale" type="number" min="1" value="10" class="field mt-1"></label>
       </div>
+      <label class="block text-sm">Làm tròn điểm theo bước<select id="fStep" class="field mt-1"><option>0.01</option><option>0.05</option><option>0.1</option><option>0.25</option><option>0.5</option></select></label>
       <div class="flex gap-2"><button id="saveExam" class="btn flex-1">Lưu kỳ thi</button><button id="cancelExam" class="btn btn-alt">Huỷ</button></div>
     </div>
     <div id="examDetail" class="hidden"></div>
@@ -71,12 +72,13 @@
   </section>
 
   <!-- Tab 3: Thống kê -->
-  <section id="tab-stats" class="hidden">
-    <div id="statsSummary" class="mb-3 text-sm"></div>
+  <section id="tab-stats" class="hidden space-y-3">
+    <div class="grid grid-cols-2 gap-2"><select id="stExam" class="field"></select><input id="stSearch" class="field" placeholder="Tìm SBD, mã đề..."></div>
+    <div id="statsSummary" class="text-sm"></div>
+    <details class="bg-white rounded-xl border border-slate-300 p-3"><summary class="font-bold">Câu sai nhiều nhất</summary><div id="wrongList" class="mt-2 text-sm space-y-1"></div></details>
     <div id="resultList" class="space-y-2"></div>
-    <div class="grid grid-cols-2 gap-2 mt-4">
-      <button id="btnCsv" class="btn">Xuất Excel (.csv)</button>
-      <button id="btnClear" class="btn btn-danger">Xoá lịch sử</button>
+    <div class="grid grid-cols-3 gap-2">
+      <button id="btnCsv" class="btn">CSV</button><button id="btnXlsx" class="btn">Excel</button><button id="btnClear" class="btn btn-danger">Xoá hết</button>
     </div>
   </section>
 </main>
@@ -93,6 +95,7 @@
     <p id="scanMsg" class="text-sm text-center mb-2"></p>
     <div id="scanLive"><label class="flex items-center justify-center gap-2 text-sm mb-2"><input id="autoCap" type="checkbox" checked> Tự động chụp khi khớp 4 góc</label><button id="scanNow" class="btn btn-alt w-full">Chụp ngay</button></div>
     <div id="scanInfo" class="hidden space-y-2">
+      <p id="scanWarn" class="text-sm text-yellow-300"></p>
       <div class="flex items-center justify-between"><div><div id="scanScore" class="text-3xl font-bold text-green-400"></div><div id="scanStat" class="text-xs"></div></div>
         <div class="text-sm space-y-1"><label class="flex items-center gap-2">SBD <input id="scanSbd" class="field text-black" style="width:7rem"></label>
         <label class="flex items-center gap-2">Mã đề <select id="scanCode" class="field text-black" style="width:7rem"></select></label></div></div>
