@@ -8,6 +8,14 @@ const Scanner = (() => {
   let exam, stream, timer, cvPromise, busy = false, stable = 0, last = null, cur = null;
   const cam = $('#cam'), ov = $('#ov'), res = $('#resCv'), work = document.createElement('canvas'), base = document.createElement('canvas');
   const msg = (t) => { $('#scanMsg').textContent = t; };
+  const BLUR_MIN = 40, BRIGHT_MIN = 70; // ngưỡng cảnh báo: độ nét (phương sai Laplacian) và độ sáng trung bình 0-255
+
+  // Đo độ nét và độ sáng của khung hình xám
+  function quality(gray) {
+    const lap = new cv.Mat(), m = new cv.Mat(), sd = new cv.Mat();
+    try { cv.Laplacian(gray, lap, cv.CV_64F); cv.meanStdDev(lap, m, sd); return { blur: sd.doubleAt(0, 0) ** 2, bright: cv.mean(gray)[0] }; }
+    finally { lap.delete(); m.delete(); sd.delete(); }
+  }
 
   // Tải OpenCV.js khi cần (file lớn, chỉ tải ở lần đầu rồi được cache)
   function loadCV() {
@@ -82,33 +90,45 @@ const Scanner = (() => {
   }
 
   function readSheet(grayWarp) {
-    const t = new cv.Mat(), bin = new cv.Mat();
+    const t = new cv.Mat(), bin = new cv.Mat(), n = new cv.Mat();
     try {
-      cv.GaussianBlur(grayWarp, t, new cv.Size(5, 5), 0);
+      cv.normalize(grayWarp, n, 0, 255, cv.NORM_MINMAX, cv.CV_8U); // kéo giãn độ tương phản
+      cv.GaussianBlur(n, t, new cv.Size(5, 5), 0);
       cv.adaptiveThreshold(t, bin, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 71, 14);
       const g = sheetGeometry(exam.nQ);
       const digits = (cols) => cols.map((col) => { const k = choose(col.map((p) => fill(bin, p)), 0.55); return k < 0 ? (k === -2 ? '?' : '') : String(k); }).join('');
       const answers = g.answers.map((q) => { const k = choose(q.bubbles.map((p) => fill(bin, p)), 0.5); return k === -1 ? '' : k === -2 ? '*' : LET[k]; });
       return { sbd: digits(g.sbd), made: digits(g.made), answers };
-    } finally { t.delete(); bin.delete(); }
+    } finally { t.delete(); bin.delete(); n.delete(); }
   }
 
-  // Chấm điểm theo mã đề đang chọn và vẽ vòng tròn xanh/đỏ lên ảnh đã làm phẳng
+  // Chấm điểm theo mã đề đang chọn, vẽ lớp phủ: xanh = đúng, đỏ = sai, vàng = tô nhiều ô hoặc bỏ trống
   function render() {
     const key = exam.keys[$('#scanCode').value], g = sheetGeometry(exam.nQ), ctx = res.getContext('2d');
     res.width = PW; res.height = PH; ctx.drawImage(base, 0, 0);
-    const pos = (p) => [(p[0] - OFF) * S, (p[1] - OFF) * S];
-    const ring = (p, color, lw) => { const [x, y] = pos(p); ctx.beginPath(); ctx.arc(x, y, SHEET.bubbleR * S * 1.25, 0, 7); ctx.lineWidth = lw; ctx.strokeStyle = color; ctx.stroke(); };
-    let ok = 0;
+    const pos = (p) => [(p[0] - OFF) * S, (p[1] - OFF) * S], R = SHEET.bubbleR * S * 1.25;
+    const ring = (p, color, lw) => { const [x, y] = pos(p); ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.lineWidth = lw; ctx.strokeStyle = color; ctx.stroke(); };
+    let ok = 0, multi = 0, blank = 0;
     g.answers.forEach((q, i) => {
       const a = cur.answers[i], k = key[i];
       if (a === k) { ok++; ring(q.bubbles[LET.indexOf(a)], '#16a34a', 5); return; }
-      if (LET.includes(a)) ring(q.bubbles[LET.indexOf(a)], '#dc2626', 5);
-      ring(q.bubbles[LET.indexOf(k)], '#16a34a', 2.5); // khoanh đáp án đúng
+      if (a === '*' || a === '') {  // cảnh báo: khung vàng quanh cả hàng ô để giáo viên xem lại
+        a === '*' ? multi++ : blank++;
+        const [x1, y] = pos(q.bubbles[0]), [x2] = pos(q.bubbles[3]);
+        ctx.lineWidth = 5; ctx.strokeStyle = '#eab308'; ctx.strokeRect(x1 - R - 6, y - R - 6, x2 - x1 + 2 * R + 12, 2 * R + 12);
+      } else ring(q.bubbles[LET.indexOf(a)], '#dc2626', 5);
+      ring(q.bubbles[LET.indexOf(k)], '#16a34a', 2.5);  // khoanh đáp án đúng
     });
-    cur.correct = ok; cur.wrong = exam.nQ - ok; cur.score = Math.round(ok * exam.scale / exam.nQ * 100) / 100;
+    Object.assign(cur, { correct: ok, wrong: exam.nQ - ok, score: Store.score(ok, exam) });
     $('#scanScore').textContent = `${cur.score}/${exam.scale}`;
     $('#scanStat').textContent = `${ok} câu đúng, ${cur.wrong} câu sai hoặc bỏ trống`;
+    const warn = [];
+    if (multi) warn.push(`${multi} câu tô nhiều hơn 1 ô`);
+    if (blank) warn.push(`${blank} câu bỏ trống`);
+    if (!/^\d{6}$/.test($('#scanSbd').value)) warn.push('SBD chưa đọc rõ, hãy sửa tay');
+    if (!/^\d{3}$/.test(cur.made)) warn.push('mã đề chưa đọc rõ, hãy chọn lại');
+    if (cur.dark) warn.push('ảnh hơi tối');
+    $('#scanWarn').textContent = warn.length ? 'Cần kiểm tra (khung vàng): ' + warn.join('; ') : '';
   }
 
   function capture() {
@@ -127,6 +147,7 @@ const Scanner = (() => {
       cv.warpPerspective(src, warped, M, new cv.Size(PW, PH));
       cv.cvtColor(warped, wg, cv.COLOR_RGBA2GRAY);
       cur = readSheet(wg);
+      cur.dark = cv.mean(gray)[0] < BRIGHT_MIN;
       cv.imshow(base, warped);
     } finally { [src, gray, warped, wg, M, a, b].forEach((m) => m && m.delete()); }
     clearInterval(timer);
@@ -144,19 +165,22 @@ const Scanner = (() => {
     const w = 640, h = Math.round(cam.videoHeight * w / cam.videoWidth);
     work.width = w; work.height = h; work.getContext('2d').drawImage(cam, 0, 0, w, h);
     const src = cv.imread(work), gray = new cv.Mat();
-    let pts;
-    try { cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY); pts = findAnchors(gray); } finally { src.delete(); gray.delete(); }
+    let pts, q;
+    try { cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY); pts = findAnchors(gray); if (pts) q = quality(gray); } finally { src.delete(); gray.delete(); }
     ov.width = w; ov.height = h;
     const c = ov.getContext('2d'), gh = h * 0.9, gw = gh * 0.707, x0 = (w - gw) / 2, y0 = (h - gh) / 2, L = 28;
     c.strokeStyle = '#fff'; c.lineWidth = 4;  // khung ngắm 4 góc
     [[x0, y0, 1, 1], [x0 + gw, y0, -1, 1], [x0, y0 + gh, 1, -1], [x0 + gw, y0 + gh, -1, -1]].forEach(([x, y, dx, dy]) => {
       c.beginPath(); c.moveTo(x + dx * L, y); c.lineTo(x, y); c.lineTo(x, y + dy * L); c.stroke();
     });
-    if (!pts) { stable = 0; msg('Đưa cả 4 ô vuông đen ở 4 góc phiếu vào khung.'); return; }
+    if (!pts) { stable = 0; msg('Chưa đúng khung: đưa cả 4 ô vuông đen vào khung, phiếu đặt thẳng (tiêu đề ở trên).'); return; }
     c.strokeStyle = '#22c55e'; c.beginPath(); [0, 1, 3, 2].forEach((i, k) => c[k ? 'lineTo' : 'moveTo'](...pts[i])); c.closePath(); c.stroke();
+    if (q.bright < BRIGHT_MIN) { stable = 0; msg('Thiếu sáng: hãy bật đèn hoặc chuyển ra chỗ sáng hơn.'); return; }
+    if (q.blur < BLUR_MIN) { stable = 0; msg('Ảnh bị mờ: giữ chắc máy và chờ máy lấy nét.'); return; }
     stable = last && Math.hypot(pts[0][0] - last[0][0], pts[0][1] - last[0][1]) < 8 ? stable + 1 : 1; last = pts;
-    msg('Đã thấy phiếu, giữ yên máy...');
-    if (stable >= 5) capture();
+    const auto = $('#autoCap').checked, need = 4; // 4 khung liên tiếp (~0,8 giây) khớp và đứng yên thì chụp
+    msg(auto ? `Đã khớp 4 góc, giữ yên máy... ${Math.min(stable, need)}/${need}` : 'Đã khớp 4 góc. Bấm "Chụp ngay" để chấm.');
+    if (auto && stable >= need) { if (navigator.vibrate) navigator.vibrate(80); capture(); }
   }
 
   async function start() {
@@ -181,7 +205,7 @@ const Scanner = (() => {
     const th = document.createElement('canvas'); th.width = 420; th.height = Math.round(420 * PH / PW);
     th.getContext('2d').drawImage(res, 0, 0, th.width, th.height);
     const list = Store.results();
-    list.push({ id: Store.uid(), examId: exam.id, examName: exam.name, sbd: $('#scanSbd').value || '?', made: $('#scanCode').value, score: cur.score, correct: cur.correct, wrong: cur.wrong, time: Date.now(), img: th.toDataURL('image/jpeg', 0.55) });
+    list.push({ id: Store.uid(), examId: exam.id, examName: exam.name, sbd: $('#scanSbd').value || '?', made: $('#scanCode').value, score: cur.score, correct: cur.correct, wrong: cur.wrong, ans: cur.answers.map((x) => x || '-').join(''), time: Date.now(), img: th.toDataURL('image/jpeg', 0.55) });
     if (Store.saveResults(list)) start();
   }
 

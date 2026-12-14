@@ -11,5 +11,7 @@ const Store = {
   saveExams(list) { return this.write('omr.exams', list); },
   results() { return this.read('omr.results', []); },
   saveResults(list) { return this.write('omr.results', list); },
+  // Điểm = số câu đúng x thang điểm / số câu, làm tròn theo bước cấu hình của kỳ thi (mặc định 0.01)
+  score(correct, ex) { const st = ex.step || 0.01; return +(Math.round(correct * ex.scale / ex.nQ / st) * st).toFixed(2); },
   uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 };
